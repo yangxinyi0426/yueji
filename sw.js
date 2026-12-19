@@ -1,6 +1,6 @@
 const prefix='yueji-'+self.registration.scope+'-'
-const version=prefix+'3'
-const assets=['./','./index.html','./app.css','./app.js','./view.js','./ledger.js','./storage.js','./icons.js','./config.js','./brand.svg','./peek.svg','./manifest.webmanifest','./icon-192.png','./icon-512.png']
+const version=prefix+'4'
+const assets=['./','./index.html','./app.css','./app.js','./view.js','./ledger.js','./storage.js','./icons.js','./config.js','./brand.svg','./peek.svg','./manifest.webmanifest?v=2','./icon-192.png?v=2','./icon-512.png?v=2','./apple-touch-icon.png']
 const urls=new Set(assets.map(a=>new URL(a,self.registration.scope).href))
 const recognition=new Set([
   './recognize.js','./interpret.js','./ocr-worker.js','./ocr-engine.js',
