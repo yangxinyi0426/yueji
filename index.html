@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta name="static-pages" content="1">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#fffefa">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="月记">
+<meta name="description" content="每月一次，整理微信、支付宝和银行卡的消费。">
+<link rel="icon" href="./brand.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="stylesheet" href="./app.css">
+<title>月记 · 消费月报</title>
+</head>
+<body>
+<div id="app">
+<header id="header"></header>
+<main id="main"><div class="loading"><img src="./brand.svg" width="48" alt="">正在打开月记…</div></main>
+<footer id="dock"></footer>
+</div>
+<dialog id="sheet" aria-labelledby="sheet-title"></dialog>
+<div role="status" id="notice" hidden></div>
+<input type="file" accept="image/jpeg,image/png,image/webp" multiple id="photos" hidden>
+<input type="file" accept=".json,application/json" id="backup" hidden>
+<noscript>请打开浏览器中的 JavaScript 以使用月记。</noscript>
+<script type="module" src="./app.js"></script>
+</body></html>
