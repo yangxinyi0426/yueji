@@ -102,7 +102,7 @@ function connectAI(){
   const enabled=aiOn(s)
   const privacy='启用后，所选截图会发给 DeepSeek 识别。调整和提问时会发送相关的月度分类、金额、文字与近期对话，调用会产生费用。请先遮住个人信息。'
   show('DeepSeek',
-    `<h3>${enabled?'已启用 DeepSeek':s.caps.ocr?'当前使用 Windows 本机识别':'当前使用手动模式'}</h3>`+
+    `<h3>${enabled?'已启用 DeepSeek':s.caps.ocr?'当前使用 Windows 本机识别':'当前使用浏览器本机识别'}</h3>`+
     note((s.caps.ocr?'本机识别只在这台电脑上读图。':'')+'手动录入、常用调整和基础统计均可离线使用。')+
     (available?note(privacy)+(enabled?primary('disable','停用 DeepSeek'):(
       (resume?note('可使用本机服务中已有的密钥。'):`<label for="key">${label}</label><input id="key" type="password" autocomplete="new-password" maxlength="170" placeholder="请输入${label}">`)+
@@ -185,8 +185,7 @@ async function scan(files){
     }
     const result=reconcile(base,pages)
     result.bill.digests.push(...batch.map(i=>i.hash))
-    const feedback='识别了 '+batch.length+' 张截图，新增 '+result.additions+' 项。请核对金额，或在下方说出调整。'
-    putDraft(result.bill,feedback,{warnings:[...s.warnings,...result.warnings],images:[...s.images,...batch]})
+    putDraft(result.bill,'',{warnings:[...s.warnings,...result.warnings],images:[...s.images,...batch]})
   })
 }
 function detailContext(b){
@@ -224,7 +223,7 @@ async function change(text){
   const next=applyOperations(b,ops,text)
   const diff=total(next)-total(b)
   $('message').value=''
-  putDraft(next,'「'+text+'」已应用到草稿。'+(diff?'合计'+(diff<0?'减少':'增加')+money(Math.abs(diff))+'。':''))
+  putDraft(next,diff?'合计'+(diff<0?'减少 ':'增加 ')+money(Math.abs(diff)):'已调整')
 }
 async function send(){
   if(s.tab!=='month')return
@@ -233,7 +232,7 @@ async function send(){
   if(/sk-[\w-]{12,}/.test(text)){
     $('message').value='';inputState();return toast('密钥不能发在对话里，请先在平台作废已公开的密钥。')
   }
-  const shortcut=({'导出备份':'export','导入备份':'import','月初提醒':'calendar','手动录入':'add','启用DeepSeek':'ai','停用DeepSeek':'ai','删除本月账单':'delete','调整账单':'edit'})[text.replace(/\s/g,'')]
+  const shortcut=({'怎么截图':'guide','导出备份':'export','导入备份':'import','月初提醒':'calendar','手动录入':'add','启用DeepSeek':'ai','停用DeepSeek':'ai','删除本月账单':'delete','调整账单':'edit'})[text.replace(/\s/g,'')]
   if(typeof shortcut==='string'&&!(shortcut==='edit'&&!saved())){
     $('message').value='';inputState()
     return action(shortcut,'')
@@ -424,7 +423,7 @@ document.addEventListener('input',e=>{
 $('photos').onchange=e=>{
   const files=[...e.target.files]
   e.target.value=''
-  run(()=>scan(files))
+  receive(files)
 }
 $('backup').onchange=e=>{
   const file=e.target.files[0]
@@ -433,7 +432,7 @@ $('backup').onchange=e=>{
 }
 function receive(files){
   if(!files.length||sheet.open||s.busy||s.tab!=='month')return
-  if(aiOn(s))return confirm('识别截图','本次 '+files.length+' 张截图将发送至 DeepSeek。','同意识别',()=>scan(files))
+  if(aiOn(s))return confirm('识别截图','将 '+files.length+' 张截图发送给 DeepSeek 识别？','发送',()=>scan(files))
   run(()=>scan(files))
 }
 document.addEventListener('dragover',e=>e.preventDefault())

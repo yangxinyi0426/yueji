@@ -22,7 +22,7 @@ h3:first-child{margin-top:0}
   width:100vw;max-width:520px;height:100vh;height:100dvh;background:#fffefd;overflow:hidden;
 }
 #header{padding:calc(12px + env(safe-area-inset-top)) calc(var(--pad) - 5px) 0}
-.bar,.line,.inline,.catname,.entry,.tail,.composer,.confirm,.date-row,.privacy,.loading,.busy,.thumbs{display:flex;align-items:center}
+.bar,.line,.inline,.catname,.entry,.tail,.composer,.confirm,.date-row,.loading,.busy,.thumbs{display:flex;align-items:center}
 .line,.bar,.entry{justify-content:space-between;gap:10px}
 .bar{height:46px;margin:0 1px 13px 2px}
 .inline{gap:10px}
@@ -94,17 +94,23 @@ textarea.listening::placeholder{color:var(--orange)}
 .months .entry{font-size:16px;min-height:46px}
 .months .tail,.draft-sources .tail{color:inherit;font-size:inherit}
 .entry.missing{font-size:14px;color:#888079}
-.welcome{padding-top:clamp(38px,7vh,70px)}
-.welcome h1{font-size:23px;font-weight:500}
-.welcome p{color:#78736e;font-size:15px;margin-top:12px}
-.upload{width:100%;height:clamp(150px,23vh,220px);margin:65px 0 17px;border:1px dashed #c7ad98;border-radius:20px;position:relative;background:#fcf8f3;flex-direction:column;gap:9px}
-.upload .i{color:#996a4c;margin-bottom:4px}
-.upload strong{font-weight:500;font-size:17px}
-.upload small,.privacy,.empty-tip{font-size:13px;color:var(--muted);line-height:1.7}
-.privacy,.center{justify-content:center;gap:5px;text-align:center}
-.center{margin-top:15px}
-.sep{color:#c0b8b0}
-.empty-tip{text-align:center;max-width:255px;margin:clamp(24px,6vh,75px) auto 0}
+.welcome{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px 0 clamp(22px,6vh,65px)}
+.upload{width:min(225px,90%);height:176px;border-radius:26px}
+.receipt{display:block;position:relative;width:104px;height:104px;margin-top:36px;transition:transform .18s ease}
+.receipt::before,.paper{content:"";position:absolute;inset:0;border-radius:14px;border:1px solid #e3d5c7}
+.receipt::before{background:#f6ebde;transform:rotate(-10deg) translate(-6px,0)}
+.receipt .peek{width:76px;right:11px;bottom:calc(100% - 6px)}
+.paper{background:linear-gradient(155deg,#fff,#fffbf5);display:grid;align-content:center;gap:12px;padding-left:19px;box-shadow:1px 7px 16px #74431d0c}
+.paper i{background:#ebe4dc;border-radius:5px;width:49px;height:4px;margin-left:14px;position:relative}
+.paper i::before{content:"";position:absolute;left:-14px;top:-2px;width:8px;height:8px;border-radius:50%;background:#dd977c}
+.paper i:nth-child(2){width:39px}
+.paper i:nth-child(2)::before{background:#aab78d}
+.paper i:last-child{width:30px}
+.paper i:last-child::before{background:#9ab8d3}
+.paper-plus{position:absolute;right:-11px;bottom:-11px;border:3px solid #fffefd;border-radius:50%;background:#373431;color:white;display:flex}
+.paper-plus .i circle{stroke:none}
+.manual{height:44px;margin-top:10px;padding:0 14px;font-size:13px;font-weight:400;letter-spacing:.03em;color:#7a736c}
+@media(hover:hover){.upload:hover .receipt{transform:translateY(-3px)}.manual:hover{color:var(--ink)}}
 .loading,.busy{justify-content:center;padding:24px 8px;gap:10px;font-size:14px;color:#67584b}
 .loading{margin-top:29vh;flex-direction:column}
 .busy{position:sticky;z-index:2;bottom:0;background:#fbf6f0;box-shadow:0 -10px 20px #fffc;border-radius:13px;padding:18px 7px}
@@ -118,7 +124,8 @@ textarea.listening::placeholder{color:var(--orange)}
 .edits h3{font-size:15px;font-weight:500;margin-bottom:8px}
 .line.small{font-size:13px;margin:9px 0;line-height:1.55;flex-wrap:wrap;gap:2px 6px}
 .small span:first-child{color:#766960}
-.feedback,.warning,#error:not(:empty),.rent{padding:12px 14px;border-radius:12px;background:var(--soft);font-size:var(--small);line-height:1.7;margin:10px 0;overflow-wrap:anywhere}
+.feedback{font-size:var(--small);line-height:1.6;margin:8px 0;color:var(--muted);overflow-wrap:anywhere}
+.warning,#error:not(:empty),.rent{padding:12px 14px;border-radius:12px;font-size:var(--small);line-height:1.7;margin:10px 0;overflow-wrap:anywhere}
 .warning,#error:not(:empty){background:#fff4e8;color:#8b4725}
 .warning>div+div{margin-top:4px}
 .rent{padding:3px 0;background:none}

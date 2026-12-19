@@ -60,15 +60,16 @@ function report(s,b) {
   }).join('')}
   </section>`
 }
-function start(s){
-  const method=aiOn(s)?'由 DeepSeek 识别，截图将发送给模型':'在本机识别，原图不离开设备'
-  return `<section class="welcome">
-    <h1>整理${monthLabel(s.month)}账单</h1>
-    <p>选几张月度支出分类截图，就能开始。</p>
-    ${button('pick',`<img class="peek" src="./peek.svg" alt="">${icon('upload',30)}<strong>添加账单截图</strong><small>微信 · 支付宝 · 银行卡</small>`,'upload')}
-    <div class="privacy">${icon('lock',14)}${method}</div>
-    <div class="inline center">${button('add','手动录入','text-btn') }<span class="sep">·</span>${button('guide','怎么截图？','text-btn')}</div>
-    <div class="empty-tip">有需要扣除或补上的金额，选好截图后告诉我就行。</div>
+function start(){
+  return `<section class="welcome" aria-label="添加账单">
+    <button type="button" class="upload" data-act="pick" aria-label="添加账单截图">
+      <span class="receipt" aria-hidden="true">
+        <img class="peek" src="./peek.svg" alt="">
+        <span class="paper"><i></i><i></i><i></i></span>
+        <span class="paper-plus">${icon('plus',34)}</span>
+      </span>
+    </button>
+    ${button('add',icon('edit',14)+'手动录入','manual')}
   </section>`
 }
 function pending(s,b){
@@ -84,7 +85,7 @@ function pending(s,b){
     ${warnings.length?`<div class="warning">${warnings.map(t=>`<div>${esc(t)}</div>`).join('')}</div>`:''}
     ${edited?`<div class="edits"><h3>已调整</h3>${edited}</div>`:''}
     ${!hasGroup(b,'租房')?`<div class="line rent">本月租房未录入 <span>${button('rent','填金额','text-btn') }${button('zero','记为 0 元','text-btn')}</span></div>`:''}
-    ${s.feedback?`<div class="feedback">${esc(s.feedback)}</div>`:note('在下方说出调整，例如「银行卡购物减掉 100 元」。')}
+    ${s.feedback?`<div class="feedback">${esc(s.feedback)}</div>`:''}
   </section>`
 }
 function chart(points) {
@@ -142,7 +143,7 @@ function trend(s){
 }
 export function content(s){
   const isTrend=s.tab==='trend',b=s.book[s.month]
-  const body=isTrend?trend(s):s.draft?pending(s,s.draft):b?report(s,b):start(s)
+  const body=isTrend?trend(s):s.draft?pending(s,s.draft):b?report(s,b):start()
   const messages=!isTrend&&!s.draft&&b?s.messages:[]
   return body+(messages.length?`<section id="conversation"><div class="line"><h2>账单问答</h2>${button('clear-chat','收起对话','select muted')}</div>${messages.map(m=>`<div class="question">${esc(m.q)}</div><div class="answer"><small>${m.by}</small>${esc(m.a)}</div>`).join('')}</section>`:'')+
    (s.busy?`<div class="busy" role="status"><i></i>${esc(s.busy)}</div>`:'')

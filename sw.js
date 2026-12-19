@@ -1,5 +1,5 @@
 const prefix='yueji-'+self.registration.scope+'-'
-const version=prefix+'2'
+const version=prefix+'3'
 const assets=['./','./index.html','./app.css','./app.js','./view.js','./ledger.js','./storage.js','./icons.js','./config.js','./brand.svg','./peek.svg','./manifest.webmanifest','./icon-192.png','./icon-512.png']
 const urls=new Set(assets.map(a=>new URL(a,self.registration.scope).href))
 const recognition=new Set([
