@@ -1,4 +1,4 @@
-import {apiBase} from './config.js'
+import {apiBase} from './config.js?v=6'
 import {checkBook,currentMonth,shift} from './ledger.js'
 
 let database
@@ -33,16 +33,53 @@ export function writeBook(book,revision) {
   })
 }
 
-export async function request(op,body={},invite='') {
-  const headers={'Content-Type':'application/json','X-Yueji':'1'}
-  if(invite)headers['X-Invite']=invite
-  let response
+// The credential is its own record. Only "main" is exported with the ledger.
+// A non-extractable key avoids storing a plaintext API key. Same-origin JS
+// can still use this credential, so this feature is for a trusted phone only.
+const credentialId='deepseek:'+new URL('.',import.meta.url).href
+function credential(record){
+  return new Promise((resolve,reject)=>{
+    const tx=database.transaction('state',record===undefined?'readonly':'readwrite')
+    const store=tx.objectStore('state')
+    const req=record===undefined?store.get(credentialId):record===null?store.delete(credentialId):store.put(record,credentialId)
+    tx.oncomplete=()=>resolve(req.result)
+    tx.onabort=()=>reject(Error('请允许月记在此设备上存储数据。'))
+  })
+}
+export const hasDeviceKey=async()=>!!(await credential())
+export const forgetDeviceKey=()=>credential(null)
+export async function saveDeviceKey(secret){
   try{
-    response=await fetch(apiBase+op,{method:'POST',headers,body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(120000)})
-  }catch{throw Error('连接失败，请检查网络或重新启动月记。')}
-  const data=await response.json().catch(()=>null)
-  if(!response.ok||!data)throw Error(data?.error||'识别服务暂不可用。你仍然可以手动录入。')
-  return data
+    const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt'])
+    const iv=crypto.getRandomValues(new Uint8Array(12))
+    const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(secret))
+    await credential({key,iv,data})
+  }catch{throw Error('此浏览器未能保存密钥。请退出无痕模式，或换用支持站点存储的浏览器。')}
+}
+export async function readDeviceKey(){
+  const saved=await credential()
+  if(!saved)return ''
+  try{
+    const data=await crypto.subtle.decrypt({name:'AES-GCM',iv:saved.iv},saved.key,saved.data)
+    return new TextDecoder().decode(data)
+  }catch{return ''}
+}
+
+export async function request(op,body={}) {
+  const headers={'Content-Type':'application/json','X-Yueji':'1'}
+  const controller=new AbortController()
+  const timer=setTimeout(()=>controller.abort(),op==='scan'?125000:op==='connect'||op==='status'||op==='disconnect'?14000:115000)
+  try{
+    const response=await fetch(apiBase+op,{method:'POST',headers,body:JSON.stringify(body),cache:'no-store',
+      redirect:'error',credentials:'same-origin',referrerPolicy:'no-referrer',signal:controller.signal})
+    const data=await response.json().catch(()=>null)
+    if(!response.ok||!data)throw Object.assign(Error(data?.error||'服务暂不可用，请稍后再试。'),{status:response.status})
+    return data
+  }catch(e){
+    if(e?.status)throw e
+    if(controller.signal.aborted)throw Error('连接超时，请稍后再试。')
+    throw Error('连接失败，请检查网络或重新启动月记。')
+  }finally{clearTimeout(timer)}
 }
 export function download(file,content,type) {
   const a=document.createElement('a')
@@ -68,7 +105,7 @@ const fileURL=file=>new Promise((ok,fail)=>{
   r.onerror=()=>fail(Error('读取图片失败'))
   r.readAsDataURL(file)
 })
-export async function prepare(files,digests) {
+export async function prepare(files,digests,cloud=false) {
   if(files.length>8)throw Error('请分批导入，每次最多选 8 张。')
   const unique=new Set(digests), result=[]
   for(const file of files){
@@ -79,10 +116,10 @@ export async function prepare(files,digests) {
     const img=new Image()
     img.src=await fileURL(file)
     try{await img.decode()}catch{throw Error('图片无法打开，请换一张截图。')}
-    const scale=Math.min(1,3900/Math.max(img.width,img.height))
+    const scale=Math.min(1,(cloud?3100:3900)/Math.max(img.width,img.height))
     if(img.width*scale<280)throw Error('文字太小了，长图请分段截图。')
     let url=img.src
-    if(scale<1||file.size>3.5*1024*1024||file.type==='image/webp'){
+    if(scale<1||file.size>(cloud?0.65:3.5)*1024*1024||file.type==='image/webp'){
       const c=document.createElement('canvas')
       c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale)
       const ctx=c.getContext('2d')

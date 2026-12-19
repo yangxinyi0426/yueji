@@ -152,6 +152,9 @@ dialog::backdrop{background:rgba(42,35,31,.26)}
 .chosen,.chosen .tail svg{color:var(--orange)}
 .hint{color:#756f69;font-size:14px;line-height:1.75;margin:12px 0}
 .sheet-body>.hint:first-child{margin-top:0}
+.key-link{display:inline-flex;align-items:center;min-height:44px;font-size:14px;color:#904a31;text-underline-offset:3px;white-space:nowrap}
+.key-link+.hint{font-size:12px;text-align:right}
+#key[readonly]{opacity:.75}
 label{font-size:14px;line-height:1.5;display:block;color:#5b5550;margin:16px 0 7px}
 input:not([hidden]),select{display:block;border:1px solid #e4e0dc;background:#fbfaf9;border-radius:11px;font-size:16px;padding:0 12px;height:46px;width:100%;outline-color:#c79476}
 label input,label select{margin-top:6px}

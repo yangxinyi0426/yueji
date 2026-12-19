@@ -7,7 +7,7 @@ export const entry=(act,text,right='',val='',cls='')=>button(act,`<span>${text}<
 export const choice=(act,items,selected)=>items.map(([v,t,aside=''])=>button(act,`<span>${esc(t)}</span><span class="tail">${esc(aside)} ${String(v)===String(selected)?icon('check',18):''}</span>`,'entry '+(String(v)===String(selected)?'chosen':''),v)).join('')
 export const options=(items,chosen)=>items.map(t=>`<option ${t===chosen?'selected':''}>${t}</option>`).join('')
 export const note=t=>`<p class="hint">${t}</p>`
-export const aiOn=s=>!!(s.useAI&&s.caps.ai&&(!s.caps.invite||s.invite))
+export const aiOn=s=>!!(s.useAI&&s.caps.ai)
 const arrow=icon('down',16)
 export function header(s){
   const monthly=s.tab==='month'

@@ -1,21 +1,28 @@
 import {money,sources,groups,total,currentMonth,shift,empty,validMonth,monthTitle,amount,validate,cents,makeRow,updateAmount,checkBook,activeSources,reconcile,parseChanges,applyOperations,localAnswer,hasGroup,guess,series,summary} from './ledger.js'
-import {openBook,writeBook,request,download,reminder,prepare} from './storage.js'
-import {esc,button as btn,entry,choice,options,note,aiOn,header,content,dock,promptText} from './view.js'
+import {openBook,writeBook,request,download,reminder,prepare,hasDeviceKey,readDeviceKey,saveDeviceKey,forgetDeviceKey} from './storage.js?v=6'
+import {deepseek,verifyDeepSeekKey} from './deepseek.js?v=6'
+import {esc,button as btn,entry,choice,options,note,aiOn,header,content,dock,promptText} from './view.js?v=6'
 import {icon} from './icons.js'
 
 const $=id=>document.getElementById(id)
 const sheet=$('sheet'),main=$('main')
 const previous=shift(currentMonth(),-1)
+const direct=location.hostname.endsWith('.github.io')||!!document.querySelector('meta[name="static-pages"]')
 const s={
   book:{},revision:0,month:previous,end:previous,tab:'month',range:6,group:'',source:'',
   draft:null,warnings:[],undo:[],feedback:'',images:[],messages:[],busy:'',
-  caps:{},invite:'',useAI:false,selected:''
+  caps:{direct},useAI:false,selected:''
 }
 const saved=()=>s.book[s.month]
 const working=()=>s.draft||saved()||empty(s.month)
 const knownMonths=()=>Object.keys(s.book).sort().reverse()
 const primary=(act,title,val='')=>btn(act,title,'primary wide',val)
-const api=(op,body)=>request(op,body,s.invite)
+async function api(op,body){
+  if(!s.caps.direct)return request(op,body)
+  const key=await readDeviceKey()
+  if(!key)throw Object.assign(Error('请重新连接 DeepSeek。'),{status:401})
+  return deepseek(op,body,key)
+}
 let timer,confirmAction,recognition
 function toast(text){
   if(sheet.open){
@@ -96,18 +103,68 @@ function months(){
 function range(){
   show('趋势时段',choice('period',[[6,'近半年'],[12,'近一年']],s.range)+`<label for="date">截至月份</label><div class="date-row"><input id="date" aria-label="截至月份" type="month" min="1900-01" max="2199-12" value="${s.end}">${btn('end','应用','secondary')}</div>`+note('按已保存月份计算，草稿保留在「月账单」。'))
 }
+function keyPrompt(after=null,label='验证并保存',error=''){
+  confirmAction=after
+  show('连接 DeepSeek',
+    (error?note(esc(error)):'')+
+    `<label for="key">DeepSeek API Key</label><input id="key" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="170" placeholder="粘贴新密钥">`+
+    note('密钥加密保存在此浏览器。所选截图、调整和问答所需的账单数据将直接发给 DeepSeek，按你的账户计费。')+
+    primary('save-key',label)+
+    `<div class="line"><a class="key-link" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener noreferrer">获取密钥 ↗</a><span class="hint">输入「清除密钥」可移除</span></div>`)
+}
+async function withService(task,label){
+  if(!s.caps.direct)return task()
+  const resume=()=>withService(task,label)
+  if(!aiOn(s))return keyPrompt(resume,label)
+  try{return await task()}
+  catch(error){
+    if(error.status!==401)throw error
+    s.caps.ai=false;s.useAI=false
+    await forgetDeviceKey()
+    keyPrompt(resume,label,'密钥已失效，请填写新密钥。')
+  }
+}
+async function saveKey(){
+  if(!s.caps.direct)return
+  const field=$('key'),key=field.value.trim()
+  const btn=sheet.querySelector('[data-act="save-key"]')
+  if(btn.disabled)return
+  const label=btn.textContent
+  btn.disabled=true;field.readOnly=true
+  btn.textContent='正在验证…';$('error').textContent=''
+  try{
+    await verifyDeepSeekKey(key)
+    if($('key')!==field)return
+    const resume=confirmAction
+    await saveDeviceKey(key)
+    if($('key')!==field){await forgetDeviceKey();return}
+    field.value=''
+    s.caps.ai=true;s.useAI=true
+    close()
+    if(resume)return resume()
+    render();toast('已保存到此浏览器')
+  }catch(error){
+    if($('key')===field)throw error
+  }finally{btn.disabled=false;field.readOnly=false;btn.textContent=label}
+}
+function removeKey(){
+  if(!s.caps.direct)return connectAI()
+  if(!aiOn(s))return toast('此浏览器没有保存密钥')
+  return confirm('清除这台设备的密钥？','已保存的账单会保留。下次使用 DeepSeek 需要重新输入密钥。','清除密钥',async()=>{
+    await forgetDeviceKey()
+    s.caps.ai=false;s.useAI=false
+    render();toast('已清除本机密钥')
+  },true)
+}
 function connectAI(){
-  const local=s.caps.local,available=local||s.caps.invite&&s.caps.ai,env=s.caps.env,resume=local&&s.caps.ai
-  const label=local?'DeepSeek API Key':'邀请码'
-  const enabled=aiOn(s)
-  const privacy='启用后，所选截图会发给 DeepSeek 识别。调整和提问时会发送相关的月度分类、金额、文字与近期对话，调用会产生费用。请先遮住个人信息。'
-  show('DeepSeek',
-    `<h3>${enabled?'已启用 DeepSeek':s.caps.ocr?'当前使用 Windows 本机识别':'当前使用浏览器本机识别'}</h3>`+
-    note((s.caps.ocr?'本机识别只在这台电脑上读图。':'')+'手动录入、常用调整和基础统计均可离线使用。')+
-    (available?note(privacy)+(enabled?primary('disable','停用 DeepSeek'):(
-      (resume?note('可使用本机服务中已有的密钥。'):`<label for="key">${label}</label><input id="key" type="password" autocomplete="new-password" maxlength="170" placeholder="请输入${label}">`)+
-      note(local?(env?'已通过环境变量配置。':'密钥仅在本机服务内存中暂存，最长 12 小时。关闭服务后失效。'):'只填写站点所有者提供的邀请码，刷新此页后需重新输入。')+
-      primary('connect','同意并启用 DeepSeek')+(resume&&!env?btn('disable','移除本机暂存密钥','text-btn wide'):''))):note('此页面未连接识别服务。Windows 版请双击启动程序，手机共享版需站点所有者配置在线服务。')))
+  if(s.caps.direct)return keyPrompt()
+  if(!s.caps.local)return show('DeepSeek',note('当前站点暂未配置云端服务。'))
+  const resume=s.caps.ai
+  show('DeepSeek',aiOn(s)?primary('disable','停用 DeepSeek'):
+    (resume?note('可使用本机服务中已有的密钥。'):'<label for="key">DeepSeek API Key</label><input id="key" type="password" autocomplete="off" maxlength="170" placeholder="请输入本机密钥">')+
+    note('所选截图、调整和问答所需的信息会发送给 DeepSeek 并按用量计费。')+
+    (resume?'':note('密钥仅在本机服务内存中暂存，最长 12 小时。'))+
+    primary('connect','同意并启用 DeepSeek')+(resume&&!s.caps.env?btn('disable','移除本机暂存密钥','text-btn wide'):''))
 }
 function highlight(group){
   if(!saved()||s.draft||s.tab!=='month'||!groups.includes(group))return
@@ -164,6 +221,7 @@ async function scan(files){
   if(!files.length||s.busy)return
   const base=working()
   const remote=aiOn(s)
+  if(s.caps.direct&&!remote)throw Error('请先连接 DeepSeek。')
   close()
   s.tab='month'
   const browserOCR=!remote&&!s.caps.ocr
@@ -173,7 +231,7 @@ async function scan(files){
     if(node)node.lastChild.textContent=msg
   }
   await wait(remote?'DeepSeek 正在识别截图…':'正在本机识别截图…',async()=>{
-    const batch=await prepare(files,base.digests)
+    const batch=await prepare(files,base.digests,remote)
     const images=batch.map(i=>i.url)
     let pages
     if(browserOCR){
@@ -232,14 +290,17 @@ async function send(){
   if(/sk-[\w-]{12,}/.test(text)){
     $('message').value='';inputState();return toast('密钥不能发在对话里，请先在平台作废已公开的密钥。')
   }
-  const shortcut=({'怎么截图':'guide','导出备份':'export','导入备份':'import','月初提醒':'calendar','手动录入':'add','启用DeepSeek':'ai','停用DeepSeek':'ai','删除本月账单':'delete','调整账单':'edit'})[text.replace(/\s/g,'')]
+  const shortcut=({'怎么截图':'guide','导出备份':'export','导入备份':'import','月初提醒':'calendar','手动录入':'add','启用DeepSeek':'ai','更换密钥':'ai','清除密钥':'forget-key','删除密钥':'forget-key','停用DeepSeek':'forget-key','删除本月账单':'delete','调整账单':'edit'})[text.replace(/\s/g,'')]
   if(typeof shortcut==='string'&&!(shortcut==='edit'&&!saved())){
     $('message').value='';inputState()
     return action(shortcut,'')
   }
+  return withService(()=>sendText(text),'保存并发送')
+}
+async function sendText(text){
   const edit=!saved()||s.draft
   if(!edit&&/(?:删掉|减掉|扣掉|补记|剔除|去掉|增加|移除|改成|改为|加上|不计入|减去|扣除)/.test(text)&&!/[?？]|多少|如果|假如/.test(text)){
-    return confirm('要修改这份账单吗？','确认后先把调整放入草稿，保存前不会更改月报。','生成草稿',()=>wait('正在处理调整…',()=>change(text)))
+    return confirm('要修改这份账单吗？','确认后先把调整放入草稿，保存前不会更改月报。','生成草稿',()=>withService(()=>wait('正在处理调整…',()=>change(text)),'保存并调整'))
   }
   if(edit)return wait('正在核对调整…',()=>change(text))
   await wait('正在查看账单…',async()=>{
@@ -357,20 +418,20 @@ async function action(act,v){
     }
     case 'cancel':return confirm('放弃这次修改？','不会改变已保存的月账单。','放弃草稿',()=>{resetDraft();render('top',true)},true)
     case 'ai':return connectAI()
+    case 'save-key':return saveKey()
+    case 'forget-key':return removeKey()
     case 'connect':{
+      if(!s.caps.local)return
       const key=$('key')?.value.trim()||''
       const resume=s.caps.local&&s.caps.ai
-      if(!resume&&!key)throw Error('请先填写'+(s.caps.invite?'邀请码':'密钥'))
-      if(s.caps.invite&&/^sk-/.test(key))throw Error('请使用站点邀请码，请勿在这里填写 API 密钥。')
-      if(s.caps.invite&&!/^[\x21-\x7E]{1,160}$/.test(key))throw Error('请检查邀请码')
-      s.caps=resume?await api('status'):await request('connect',s.caps.local?{key}:{},s.caps.invite?key:'')
+      if(!resume&&!key)throw Error('请先填写密钥')
+      s.caps=resume?await api('status'):await request('connect',{key})
       if(!s.caps.ai)return connectAI()
-      if(s.caps.invite)s.invite=key
       s.useAI=true
       close();render();toast('已启用，首次调用时验证服务。');return
     }
     case 'disable':{
-      s.useAI=false;s.invite=''
+      s.useAI=false
       close();render()
       if(s.caps.local&&!s.caps.env)s.caps=await api('connect',{key:''})
       toast('DeepSeek 已停用');return
@@ -412,6 +473,7 @@ document.addEventListener('click',e=>{
 })
 document.addEventListener('keydown',e=>{
   if(e.isComposing||e.keyCode===229)return
+  if(e.target.id==='key'&&s.caps.direct&&e.key==='Enter'){e.preventDefault();return run(saveKey)}
   if(e.target.id==='message'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();run(send)}
   if(e.target.matches('g[data-act]')&&[' ','Enter'].includes(e.key)){e.preventDefault();run(()=>action('month',e.target.dataset.val))}
 })
@@ -432,6 +494,7 @@ $('backup').onchange=e=>{
 }
 function receive(files){
   if(!files.length||sheet.open||s.busy||s.tab!=='month')return
+  if(s.caps.direct)return run(()=>withService(()=>scan(files),'保存并识别 '+files.length+' 张截图'))
   if(aiOn(s))return confirm('识别截图','将 '+files.length+' 张截图发送给 DeepSeek 识别？','发送',()=>scan(files))
   run(()=>scan(files))
 }
@@ -440,10 +503,10 @@ document.addEventListener('drop',e=>{e.preventDefault();receive([...e.dataTransf
 document.addEventListener('paste',e=>{if(e.clipboardData.files.length){e.preventDefault();receive([...e.clipboardData.files])}})
 window.addEventListener('beforeunload',e=>{if(s.draft||s.busy){e.preventDefault();e.returnValue=true}})
 async function init(){
-  const staticPages=location.hostname.endsWith('.github.io')||document.querySelector('meta[name="static-pages"]')
-  const [state,caps]=await Promise.all([openBook(),staticPages?{}:api('status').catch(()=>({}))])
+  const [state,caps]=await Promise.all([openBook(),direct?{direct}:api('status').catch(()=>({}))])
   s.caps=caps
-  s.useAI=!!(caps.local&&caps.ai&&!caps.env)
+  if(direct)caps.ai=await hasDeviceKey().catch(()=>false)
+  s.useAI=!!(caps.ai&&(direct||caps.local&&!caps.env))
   if(state){s.book=checkBook(state.book);s.revision=state.revision}
   else if(caps.personal){
     const book=checkBook(await api('first'))

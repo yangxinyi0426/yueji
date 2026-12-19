@@ -1,2 +1,2 @@
-// 同域部署保持默认值。分开托管时，填写自己部署的云函数 HTTPS 地址，以 /api/ 结尾。
+// 仅供本机版使用。个人网页版直接连接 DeepSeek 官方接口。
 export const apiBase = './api/'
